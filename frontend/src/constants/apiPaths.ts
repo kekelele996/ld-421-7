@@ -5,5 +5,6 @@ export const API_PATHS = {
   borrow: "/borrow",
   maintenance: "/maintenance",
   reservations: "/reservations",
-  auditLogs: "/audit-logs"
+  auditLogs: "/audit-logs",
+  ownerTransfers: "/owner-transfers"
 } as const;

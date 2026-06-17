@@ -5,9 +5,11 @@ import { borrowRoutes } from "../src/routes/borrow.routes.ts";
 import { reservationRoutes } from "../src/routes/reservation.routes.ts";
 import { maintenanceRoutes } from "../src/routes/maintenance.routes.ts";
 import { categoryRoutes } from "../src/routes/category.routes.ts";
+import { ownerTransferRoutes } from "../src/routes/ownerTransfer.routes.ts";
 import { auditLogs } from "../src/database/seeds/seed.ts";
 
 const manager = { id: "u-manager", name: "实验室经理 林", role: "LabManager" };
+const admin = { id: "u-admin", name: "管理员 高", role: "Admin" };
 const query = new URLSearchParams();
 
 const dashboard = dashboardService.summary();
@@ -18,6 +20,7 @@ assert.equal(Array.isArray(categories), true);
 
 const equipment = equipmentRoutes("GET", "/api/equipment", query, manager, {});
 assert.equal(equipment.length >= 3, true);
+assert.equal(equipment[0].owner !== undefined, true, "equipment should have owner info");
 
 const newEquipment = equipmentRoutes("POST", "/api/equipment", query, manager, {
   name: "烟雾测试设备",
@@ -51,6 +54,40 @@ const maintenance = maintenanceRoutes("POST", "/api/maintenance", query, manager
   content: "smoke maintenance"
 });
 assert.equal(maintenance.result, "Pass");
-assert.equal(auditLogs.length >= 5, true);
 
-console.log("ld-421 backend route smoke passed");
+const equipmentDetail = equipmentRoutes("GET", `/api/equipment/${equipment[0].id}`, query, manager, {});
+assert.equal(equipmentDetail.ownerTransferHistory !== undefined, true, "equipment detail should have ownerTransferHistory");
+
+const transferListBefore = ownerTransferRoutes("GET", "/api/owner-transfers", query, manager, {});
+assert.equal(transferListBefore.length >= 3, true, "should have seed transfer records");
+
+const newTransfer = ownerTransferRoutes("POST", "/api/owner-transfers", query, manager, {
+  equipmentId: equipment[0].id,
+  newOwnerId: "u-researcher",
+  reason: "smoke test transfer: 设备分配给课题组使用"
+});
+assert.equal(newTransfer.status, "Pending", "new transfer should be Pending");
+assert.equal(newTransfer.equipmentId, equipment[0].id);
+assert.equal(newTransfer.newOwnerId, "u-researcher");
+assert.equal(newTransfer.previousOwner !== undefined, true, "transfer should have previousOwner info");
+assert.equal(newTransfer.newOwner !== undefined, true, "transfer should have newOwner info");
+
+const pendingList = ownerTransferRoutes("GET", "/api/owner-transfers", new URLSearchParams("status=Pending"), manager, {});
+assert.equal(pendingList.length >= 1, true, "should have pending transfers");
+
+const approvedTransfer = ownerTransferRoutes("PATCH", `/api/owner-transfers/${newTransfer.id}/approve`, query, admin, { approved: true });
+assert.equal(approvedTransfer.status, "Approved", "transfer should be Approved after approval");
+assert.equal(approvedTransfer.approverId, "u-admin", "should have approver id");
+
+const equipmentAfterTransfer = equipmentRoutes("GET", `/api/equipment/${equipment[0].id}`, query, manager, {});
+assert.equal(equipmentAfterTransfer.ownerId, "u-researcher", "equipment owner should be updated after transfer approval");
+
+const transferHistory = ownerTransferRoutes("GET", `/api/owner-transfers/equipment/${equipment[0].id}`, query, manager, {});
+assert.equal(Array.isArray(transferHistory), true, "transfer history by equipment should be array");
+
+const transferDetail = ownerTransferRoutes("GET", `/api/owner-transfers/${newTransfer.id}`, query, manager, {});
+assert.equal(transferDetail.id, newTransfer.id, "transfer detail should match");
+
+assert.equal(auditLogs.length >= 8, true, "audit logs should include transfer operations");
+
+console.log("ld-421 backend route smoke passed (including owner transfer)");

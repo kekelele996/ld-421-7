@@ -1,4 +1,10 @@
-import type { AssetStatus } from "./enums";
+import type { AssetStatus, TransferStatus, UserRole } from "./enums";
+
+export type User = {
+  id: string;
+  name: string;
+  role: UserRole;
+};
 
 export type Equipment = {
   id: string;
@@ -15,6 +21,12 @@ export type Equipment = {
   supplier: string;
   warrantyExpiresAt: string;
   imageUrl: string;
+  owner?: User;
+  category?: EquipmentCategory;
+  ownerTransferHistory?: OwnerTransferRecord[];
+  borrowHistory?: unknown[];
+  maintenanceHistory?: unknown[];
+  reservationCalendar?: unknown[];
 };
 
 export type EquipmentCategory = {
@@ -23,4 +35,20 @@ export type EquipmentCategory = {
   parentId?: string;
   description: string;
   icon: string;
+};
+
+export type OwnerTransferRecord = {
+  id: string;
+  equipmentId: string;
+  previousOwnerId: string;
+  newOwnerId: string;
+  reason: string;
+  status: TransferStatus;
+  createdAt: string;
+  approvedAt?: string;
+  approverId?: string;
+  equipment?: Equipment;
+  previousOwner?: User;
+  newOwner?: User;
+  approver?: User;
 };

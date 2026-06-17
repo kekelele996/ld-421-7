@@ -1,5 +1,5 @@
-import { AssetStatus, BorrowStatus, MaintenanceType, ReturnCondition } from "../../types/enums.ts";
-import type { AuditLog, BorrowRecord, Equipment, EquipmentCategory, MaintenanceRecord, Reservation, User } from "../../types/interfaces.ts";
+import { AssetStatus, BorrowStatus, MaintenanceType, ReturnCondition, TransferStatus } from "../../types/enums.ts";
+import type { AuditLog, BorrowRecord, Equipment, EquipmentCategory, MaintenanceRecord, OwnerTransferRecord, Reservation, User } from "../../types/interfaces.ts";
 
 export const users: User[] = [
   { id: "u-admin", name: "管理员 高", role: "Admin" },
@@ -62,6 +62,40 @@ export const equipment: Equipment[] = [
     supplier: "松下医疗",
     warrantyExpiresAt: "2026-07-01",
     imageUrl: "https://images.unsplash.com/photo-1582719508461-905c673771fd"
+  }
+];
+
+export const ownerTransferRecords: OwnerTransferRecord[] = [
+  {
+    id: "ot-001",
+    equipmentId: "eq-hplc-01",
+    previousOwnerId: "u-researcher",
+    newOwnerId: "u-manager",
+    reason: "实验室设备统一管理调整",
+    status: TransferStatus.Approved,
+    createdAt: "2026-05-10T09:00:00+08:00",
+    approvedAt: "2026-05-10T14:30:00+08:00",
+    approverId: "u-admin"
+  },
+  {
+    id: "ot-002",
+    equipmentId: "eq-micro-02",
+    previousOwnerId: "u-manager",
+    newOwnerId: "u-researcher",
+    reason: "课题组专属研究设备分配",
+    status: TransferStatus.Approved,
+    createdAt: "2026-04-15T10:00:00+08:00",
+    approvedAt: "2026-04-15T11:20:00+08:00",
+    approverId: "u-admin"
+  },
+  {
+    id: "ot-003",
+    equipmentId: "eq-sterile-03",
+    previousOwnerId: "u-student",
+    newOwnerId: "u-manager",
+    reason: "学生毕业离校设备回收",
+    status: TransferStatus.Pending,
+    createdAt: "2026-06-15T16:00:00+08:00"
   }
 ];
 

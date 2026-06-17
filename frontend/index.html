@@ -100,6 +100,7 @@
         <h1>实验室设备<br />管理系统</h1>
         <button class="nav-button active" data-view="dashboard">设备总览</button>
         <button class="nav-button" data-view="equipment">设备管理</button>
+        <button class="nav-button" data-view="ownerTransfers">交接管理</button>
         <button class="nav-button" data-view="borrow">借用管理</button>
         <button class="nav-button" data-view="reservations">预约管理</button>
         <button class="nav-button" data-view="maintenance">维护管理</button>
@@ -118,7 +119,7 @@
       };
       const badge = (value) => `<span class="badge ${value}">${value}</span>`;
       const currency = (value) => new Intl.NumberFormat("zh-CN", { style: "currency", currency: "CNY", maximumFractionDigits: 0 }).format(value);
-      let state = { view: "dashboard", equipment: [], categories: [], borrow: [], reservations: [], maintenance: null, dashboard: null };
+      let state = { view: "dashboard", equipment: [], categories: [], borrow: [], reservations: [], maintenance: null, dashboard: null, ownerTransfers: [] };
 
       async function loadBase() {
         const [equipment, categories] = await Promise.all([api("/equipment"), api("/categories")]);
@@ -133,6 +134,7 @@
         if (view === "borrow") state.borrow = await api("/borrow");
         if (view === "reservations") state.reservations = await api("/reservations");
         if (view === "maintenance") state.maintenance = await api("/maintenance");
+        if (view === "ownerTransfers") state.ownerTransfers = await api("/owner-transfers");
         render();
       }
       function equipmentName(id) {
@@ -155,11 +157,42 @@
         }
         if (state.view === "equipment") {
           app.innerHTML = `<h2>设备管理</h2><div class="toolbar"><input id="q" placeholder="搜索设备/编号/位置" /><button class="action" onclick="createEquipment()">登记入库</button></div>
-          ${table(["设备", "分类", "状态", "位置", "价格"], state.equipment.map((x) => [x.name + "<br><small>" + x.equipmentNo + "</small>", x.categoryId, badge(x.status), x.location, currency(x.purchasePrice)]))}`;
+          ${table(["设备", "分类", "责任人", "状态", "位置", "价格", "操作"], state.equipment.map((x) => [x.name + "<br><small>" + x.equipmentNo + "</small>", x.category?.name || x.categoryId, (x.owner?.name || x.ownerId || "-"), badge(x.status), x.location, currency(x.purchasePrice), `<button class="action secondary" onclick="viewEquipmentDetail('${x.id}')">详情</button> <button class="action warning" onclick="createOwnerTransfer('${x.id}')">责任人交接</button>`]))}`;
           document.getElementById("q").oninput = async (event) => {
             state.equipment = await api(`/equipment?search=${encodeURIComponent(event.target.value)}`);
             render();
           };
+        }
+        if (state.view === "ownerTransfers") {
+          const pending = state.ownerTransfers.filter(x => x.status === "Pending").length;
+          app.innerHTML = `<h2>责任人交接管理</h2>
+            <div class="alert">待审批交接 ${pending} 条。</div>
+            <div class="toolbar"><button class="action" onclick="createOwnerTransfer()">提交交接申请</button></div>
+            ${table(["设备", "原责任人", "新责任人", "交接原因", "申请时间", "状态", "操作"], state.ownerTransfers.map((x) => [
+              x.equipment?.name || x.equipmentId,
+              x.previousOwner?.name || x.previousOwnerId,
+              x.newOwner?.name || x.newOwnerId,
+              x.reason,
+              formatDate(x.createdAt),
+              badge(x.status),
+              x.status === "Pending" ? `<button class="action secondary" onclick="approveOwnerTransfer('${x.id}', true)">通过</button> <button class="action" style="background:var(--red)" onclick="approveOwnerTransfer('${x.id}', false)">拒绝</button>` : "-"
+            ]))}`;
+        }
+        if (state.view === "equipmentDetail") {
+          const d = state.currentDetail;
+          const history = d.ownerTransferHistory || [];
+          app.innerHTML = `<div class="toolbar"><button class="action secondary" onclick="show('equipment')">← 返回列表</button><h2 style="margin:0">设备详情</h2></div>
+            <section class="grid">
+              <div class="card"><h3 style="margin:0 0 12px">${d.name}</h3><div>编号：${d.equipmentNo}</div><div>${badge(d.status)}</div><br/><img src="${d.imageUrl || ''}" onerror="this.style.display='none'" style="max-width:100%;border-radius:6px"/></div>
+              <div class="card"><h4 style="margin:0 0 12px">基本信息</h4>分类：${d.category?.name || d.categoryId}<br/>品牌：${d.brandModel}<br/>序列号：${d.serialNumber}<br/>购置：${d.purchaseDate}<br/>价格：${currency(d.purchasePrice)}<br/>位置：${d.location}<br/>供应商：${d.supplier}<br/>保修到期：${d.warrantyExpiresAt}</div>
+              <div class="card"><h4 style="margin:0 0 12px">当前责任人</h4><strong>${d.owner?.name || d.ownerId}</strong><br/><small>${d.owner?.role || ''}</small><br/><br/><button class="action" onclick="createOwnerTransfer('${d.id}')">责任人交接</button></div>
+            </section>
+            <h3>历任负责人流转（${history.length} 次变更）</h3>
+            ${history.length ? history.map((x, i) => `<div class="card" style="margin-bottom:12px;border-left:5px solid ${i===history.length-1?'var(--green)':'var(--blue)'}">
+              <strong>#${i+1}</strong> 原责任人：<strong>${x.previousOwner?.name || x.previousOwnerId}</strong> → 新责任人：<strong style="color:var(--green)">${x.newOwner?.name || x.newOwnerId}</strong>
+              <br/>交接原因：${x.reason}
+              <br/>审批人：${x.approver?.name || '-'} | 生效时间：${formatDate(x.approvedAt || x.createdAt)}
+            </div>`).join('') : '<div class="card">暂无责任人变更记录</div>'}`;
         }
         if (state.view === "borrow") {
           app.innerHTML = `<h2>借用管理</h2><div class="toolbar"><button class="action" onclick="createBorrow()">提交借用</button></div>
@@ -195,6 +228,56 @@
       async function approveReservation(id) { await api(`/reservations/${id}/approve`, { method: "PATCH", body: JSON.stringify({ approved: true }) }); state.reservations = await api("/reservations"); render(); }
       async function cancelReservation(id) { await api(`/reservations/${id}/cancel`, { method: "PATCH" }); state.reservations = await api("/reservations"); render(); }
       async function createMaintenance() { await api("/maintenance", { method: "POST", body: JSON.stringify({ equipmentId: state.equipment[0].id, type: "Cleaning", content: "流路清洗与光源检查", cost: 800, result: "Pass" }) }); state.maintenance = await api("/maintenance"); render(); }
+      function formatDate(iso) {
+        if (!iso) return "-";
+        const d = new Date(iso);
+        if (isNaN(d.getTime())) return iso;
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+      }
+      async function viewEquipmentDetail(id) {
+        state.currentDetail = await api(`/equipment/${id}`);
+        state.view = "equipmentDetail";
+        render();
+      }
+      async function createOwnerTransfer(equipmentId) {
+        if (!state.equipment.length) await loadBase();
+        const target = equipmentId ? state.equipment.find(x => x.id === equipmentId) : state.equipment[0];
+        if (!target) return alert("请先选择设备");
+        const users = [
+          { id: "u-admin", name: "管理员 高" },
+          { id: "u-manager", name: "实验室经理 林" },
+          { id: "u-researcher", name: "研究员 周" },
+          { id: "u-student", name: "学生 陈" }
+        ].filter(u => u.id !== target.ownerId);
+        const eqName = prompt(`设备：${target.name}\n当前责任人：${target.owner?.name || target.ownerId}\n\n请输入新责任人编号：\n${users.map((u,i)=>`${i+1}. ${u.name}`).join('\n')}`, "1");
+        if (!eqName) return;
+        const idx = parseInt(eqName) - 1;
+        if (isNaN(idx) || idx < 0 || idx >= users.length) return alert("选择无效");
+        const newOwner = users[idx];
+        const reason = prompt(`新责任人：${newOwner.name}\n\n请填写交接原因：`, "人员调动交接");
+        if (!reason || reason.length < 5) return alert("请填写至少5个字的交接原因");
+        try {
+          await api("/owner-transfers", { method: "POST", body: JSON.stringify({ equipmentId: target.id, newOwnerId: newOwner.id, reason }) });
+          alert("交接申请已提交，等待审批");
+          state.equipment = await api("/equipment");
+          if (state.view === "ownerTransfers") state.ownerTransfers = await api("/owner-transfers");
+          render();
+        } catch (e) {
+          alert(e.message || "提交失败");
+        }
+      }
+      async function approveOwnerTransfer(id, approved) {
+        if (!confirm(`确认${approved ? "通过" : "拒绝"}该交接申请？`)) return;
+        try {
+          await api(`/owner-transfers/${id}/approve`, { method: "PATCH", body: JSON.stringify({ approved }) });
+          alert(`已${approved ? "通过" : "拒绝"}交接申请`);
+          state.ownerTransfers = await api("/owner-transfers");
+          state.equipment = await api("/equipment");
+          render();
+        } catch (e) {
+          alert(e.message || "操作失败");
+        }
+      }
       document.querySelectorAll(".nav-button").forEach((button) => button.onclick = () => show(button.dataset.view));
       show("dashboard").catch((error) => document.getElementById("app").textContent = error.message);
     </script>

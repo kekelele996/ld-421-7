@@ -1,3 +1,9 @@
+export const TransferStatus = {
+  Pending: "Pending",
+  Approved: "Approved",
+  Rejected: "Rejected"
+} as const;
+
 export const AssetStatus = {
   Available: "Available",
   InUse: "InUse",
@@ -31,4 +37,5 @@ export type AssetStatusValue = (typeof AssetStatus)[keyof typeof AssetStatus];
 export type BorrowStatusValue = (typeof BorrowStatus)[keyof typeof BorrowStatus];
 export type MaintenanceTypeValue = (typeof MaintenanceType)[keyof typeof MaintenanceType];
 export type ReturnConditionValue = (typeof ReturnCondition)[keyof typeof ReturnCondition];
+export type TransferStatusValue = (typeof TransferStatus)[keyof typeof TransferStatus];
 export type UserRole = "Admin" | "LabManager" | "Researcher" | "Student";

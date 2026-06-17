@@ -1,3 +1,4 @@
+export type TransferStatus = "Pending" | "Approved" | "Rejected";
 export type AssetStatus = "Available" | "InUse" | "Maintenance" | "Retired" | "Lost";
 export type BorrowStatus = "Pending" | "Approved" | "Rejected" | "Returned" | "Overdue";
 export type MaintenanceType = "Preventive" | "Corrective" | "Calibration" | "Cleaning";

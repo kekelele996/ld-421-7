@@ -1,5 +1,5 @@
-import { equipment, categories, borrowRecords, maintenanceRecords, reservations } from "../database/seeds/seed.ts";
-import { AssetStatus } from "../types/enums.ts";
+import { equipment, categories, borrowRecords, maintenanceRecords, reservations, users, ownerTransferRecords } from "../database/seeds/seed.ts";
+import { AssetStatus, TransferStatus } from "../types/enums.ts";
 import type { Equipment } from "../types/interfaces.ts";
 import { ApiError } from "../utils/response.ts";
 
@@ -10,17 +10,32 @@ export const equipmentService = {
       const matchesSearch = !keyword || [item.name, item.equipmentNo, item.brandModel, item.location].some((value) => value.toLowerCase().includes(keyword));
       const matchesCategory = !categoryId || item.categoryId === categoryId;
       return matchesSearch && matchesCategory;
-    });
+    }).map((item) => ({
+      ...item,
+      owner: users.find((user) => user.id === item.ownerId),
+      category: categories.find((category) => category.id === item.categoryId)
+    }));
   },
   detail(id: string) {
     const item = equipment.find((entry) => entry.id === id);
     if (!item) throw new ApiError(404, "EQUIPMENT_NOT_FOUND", "设备不存在");
+    const ownerTransferHistory = ownerTransferRecords
+      .filter((record) => record.equipmentId === id && record.status === TransferStatus.Approved)
+      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
+      .map((record) => ({
+        ...record,
+        previousOwner: users.find((user) => user.id === record.previousOwnerId),
+        newOwner: users.find((user) => user.id === record.newOwnerId),
+        approver: record.approverId ? users.find((user) => user.id === record.approverId) : undefined
+      }));
     return {
       ...item,
+      owner: users.find((user) => user.id === item.ownerId),
       category: categories.find((category) => category.id === item.categoryId),
       borrowHistory: borrowRecords.filter((record) => record.equipmentId === id),
       maintenanceHistory: maintenanceRecords.filter((record) => record.equipmentId === id),
-      reservationCalendar: reservations.filter((record) => record.equipmentId === id)
+      reservationCalendar: reservations.filter((record) => record.equipmentId === id),
+      ownerTransferHistory
     };
   },
   create(input: Partial<Equipment>) {
@@ -41,7 +56,11 @@ export const equipmentService = {
       imageUrl: input.imageUrl ?? ""
     };
     equipment.unshift(item);
-    return item;
+    return {
+      ...item,
+      owner: users.find((user) => user.id === item.ownerId),
+      category: categories.find((category) => category.id === item.categoryId)
+    };
   },
   retire(id: string) {
     const item = this.detail(id) as Equipment;

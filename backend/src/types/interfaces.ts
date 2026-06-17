@@ -1,4 +1,4 @@
-import type { AssetStatusValue, BorrowStatusValue, MaintenanceTypeValue, ReturnConditionValue, UserRole } from "./enums.ts";
+import type { AssetStatusValue, BorrowStatusValue, MaintenanceTypeValue, ReturnConditionValue, TransferStatusValue, UserRole } from "./enums.ts";
 
 export type User = {
   id: string;
@@ -29,6 +29,18 @@ export type Equipment = {
   supplier: string;
   warrantyExpiresAt: string;
   imageUrl: string;
+};
+
+export type OwnerTransferRecord = {
+  id: string;
+  equipmentId: string;
+  previousOwnerId: string;
+  newOwnerId: string;
+  reason: string;
+  status: TransferStatusValue;
+  createdAt: string;
+  approvedAt?: string;
+  approverId?: string;
 };
 
 export type BorrowRecord = {
